@@ -166,6 +166,7 @@ function paymentSource(db: DB, p: Payment) {
 }
 export function exportData(db: DB, target: ImportTarget, ids?: string[]) {
   const include = (id: string) => !ids || ids.includes(id);
+  const positions = ids && new Map(ids.map((id, index) => [id, index]));
   let rows: (string | number)[][];
   if (target === "items")
     rows = db.items
@@ -224,6 +225,9 @@ export function exportData(db: DB, target: ImportTarget, ids?: string[]) {
   else
     rows = db.documents
       .filter((d) => d.kind === target && include(d.id))
+      .sort((a, b) =>
+        positions ? positions.get(a.id)! - positions.get(b.id)! : 0,
+      )
       .flatMap((d) =>
         linesOf(db, d.id).map((l, index) => [
           d.number,

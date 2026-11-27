@@ -1340,14 +1340,15 @@ td input {
 
 .invoice {
   --ui-font-increase: 0px;
+  --invoice-border: 0.5pt solid #000;
   position: relative;
   box-sizing: border-box;
   background: white;
   color: #000;
   width: 136mm;
-  min-height: 0;
+  min-height: 188mm;
   padding: 0;
-  border: 1px solid #000;
+  border: var(--invoice-border);
   box-shadow: 0 3px 20px #28445420;
   font-family: Arial, sans-serif;
   font-size: 11px;
@@ -1362,7 +1363,7 @@ td input {
 }
 .invoice-brand {
   height: 8mm;
-  border-bottom: 1px solid #000;
+  border-bottom: var(--invoice-border);
 }
 .invoice-brand > div:first-child {
   padding: 1mm 3mm;
@@ -1382,14 +1383,14 @@ td input {
 }
 .invoice-title {
   min-height: 7mm;
-  border-bottom: 1px solid #000;
+  border-bottom: var(--invoice-border);
 }
 .invoice-title h1 {
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid #000;
+  border-right: var(--invoice-border);
   font-family: Arial, sans-serif;
   font-size: 20px;
   letter-spacing: 0;
@@ -1410,7 +1411,7 @@ td input {
 }
 .invoice-meta {
   min-height: 0;
-  border-bottom: 1px solid #000;
+  border-bottom: var(--invoice-border);
 }
 .invoice-meta > section {
   display: flex;
@@ -1422,7 +1423,7 @@ td input {
   min-width: 0;
 }
 .invoice-meta > section:first-child {
-  border-right: 1px solid #000;
+  border-right: var(--invoice-border);
 }
 .invoice-meta > section:first-child b {
   font-weight: normal;
@@ -1436,9 +1437,7 @@ td input {
   line-height: inherit;
 }
 .invoice-account {
-  display: grid;
-  grid-template-columns: 52.8% 47.2%;
-  border-bottom: 1px solid #000;
+  display: block;
   white-space: pre-wrap;
   line-height: 1.2;
 }
@@ -1465,7 +1464,7 @@ td input {
 }
 .invoice .invoice-table th,
 .invoice .invoice-table td {
-  border: 1px solid #000;
+  border: var(--invoice-border);
   padding: 1px 3px;
   font-size: 11px;
   color: #000;
@@ -1475,6 +1474,15 @@ td input {
   height: 4.2mm;
   font-weight: normal;
   background: #fff;
+}
+.invoice .invoice-table tr > :first-child {
+  border-left: 0;
+}
+.invoice .invoice-table tr > :last-child {
+  border-right: 0;
+}
+.invoice-account + .invoice-warranty {
+  border-top: var(--invoice-border);
 }
 .invoice .invoice-table th {
   font-weight: bold;
@@ -1537,7 +1545,7 @@ td input {
 }
 .invoice-terms {
   min-height: 4.9mm;
-  border-bottom: 1px solid #000;
+  border-bottom: var(--invoice-border);
   padding: 1px 3px;
   font-size: 10px;
   line-height: 1.25;
@@ -1545,7 +1553,7 @@ td input {
 }
 .invoice-warranty {
   padding: 2px 3px;
-  border-bottom: 1px solid #000;
+  border-bottom: 0;
   font-size: 10px;
   line-height: 1.25;
 }
@@ -1553,8 +1561,7 @@ td input {
   font-size: 11px;
 }
 .warranty-text {
-  column-count: 2;
-  column-gap: 4mm;
+  column-count: 1;
   font-size: 9.5px;
   margin-top: 2px;
   white-space: pre-wrap;
@@ -1564,16 +1571,13 @@ td input {
 }
 .invoice-footer {
   position: relative;
-  display: grid;
-  grid-template-columns: 70% 30%;
+  border-top: var(--invoice-border);
   min-height: 0;
-  margin: 0;
+  margin: auto 0 0;
   break-inside: avoid;
 }
 .invoice-bank {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 3mm;
+  display: block;
   min-height: 0;
   padding: 2px 4px;
   font-size: 10px;
@@ -1585,7 +1589,8 @@ td input {
   margin: 0;
 }
 .invoice-signature {
-  min-height: 12mm;
+  border-top: var(--invoice-border);
+  min-height: 22mm;
   padding: 1px 3px;
   display: flex;
   align-items: flex-end;
@@ -1937,7 +1942,8 @@ td input {
   thead {
     display: table-header-group;
   }
-  .invoice-table tfoot {
+  .invoice-table tfoot,
+  .report-section tfoot {
     display: table-row-group;
   }
   tr {

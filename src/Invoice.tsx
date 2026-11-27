@@ -74,6 +74,7 @@ function InvoicePages({
   const [layoutVersion, setLayoutVersion] = useState(0);
   const refs = useRef<(HTMLElement | null)[]>([]);
   const variants = mode === "both" ? [false, true] : [mode === "copy"];
+  const customerOrder = doc.kind === "customer_order";
   const totalPaid = paid(db, doc.id);
   const downPayment = downPaymentFor(db, doc)?.amount || 0;
   const otherPayments = totalPaid - downPayment;
@@ -91,27 +92,65 @@ function InvoicePages({
     }
     const page = sheets[index];
     let split: Sheet[] | null = null;
-    if (page.lines.length > 1) {
-      const half = Math.ceil(page.lines.length / 2);
-      split = [
-        {
-          lines: page.lines.slice(0, half),
-          warranty: "",
-          summary: false,
-          final: false,
-        },
-        { ...page, lines: page.lines.slice(half) },
-      ];
-    } else if (page.lines.length && page.warranty) {
-      split = [
-        { ...page, warranty: "", final: false },
-        {
-          lines: [],
-          warranty: page.warranty,
-          summary: false,
-          final: page.final,
-        },
-      ];
+    if (page.lines.length) {
+      // Measure the continuation layout to fill the page without splitting rows.
+      const element = refs.current[index]!;
+      const probe = element.cloneNode(true) as HTMLElement;
+      Object.assign(probe.style, {
+        position: "absolute",
+        left: "-100000px",
+        visibility: "hidden",
+        minHeight: "0",
+        height: "auto",
+      });
+      const summary = probe.querySelector("tfoot");
+      const terms = probe.querySelector(".invoice-terms");
+      probe
+        .querySelectorAll("tfoot, .invoice-terms, .invoice-warranty")
+        .forEach((node) => node.remove());
+      const footer = probe.querySelector<HTMLElement>(".invoice-footer")!;
+      footer.className = "invoice-footer continuation";
+      footer.innerHTML =
+        '<p class="continued">Dilanjutkan pada halaman berikutnya.</p>';
+      let footnote = probe.querySelector<HTMLElement>(".invoice-footnote");
+      if (!footnote) {
+        footnote = document.createElement("div");
+        footnote.className = "invoice-footnote";
+        probe.append(footnote);
+      }
+      footnote.textContent = `${doc.number} • COPY · Halaman ${index + 1} / ${sheets.length + 1}`;
+      element.parentElement!.append(probe);
+      const rows = [...probe.querySelectorAll("tbody tr")];
+      let count = rows.length;
+      while (
+        count > 0 &&
+        probe.getBoundingClientRect().height > halfPageHeight
+      ) {
+        rows[--count].remove();
+      }
+      let keepSummary = false;
+      if (count === page.lines.length && page.summary) {
+        const table = probe.querySelector(".invoice-table")!;
+        if (summary) table.append(summary);
+        if (terms) table.after(terms);
+        keepSummary = probe.getBoundingClientRect().height <= halfPageHeight;
+      }
+      probe.remove();
+      if (count > 0) {
+        split = [
+          {
+            lines: page.lines.slice(0, count),
+            warranty: "",
+            summary: keepSummary,
+            final: false,
+          },
+          {
+            ...page,
+            lines: page.lines.slice(count),
+            summary: page.summary && !keepSummary,
+          },
+        ];
+      }
     } else if (page.warranty.length > 200) {
       let half = Math.floor(page.warranty.length / 2);
       const space = page.warranty.lastIndexOf(" ", half);
@@ -144,7 +183,9 @@ function InvoicePages({
     <div className="print-overlay">
       <div className="print-toolbar">
         <div>
-          <strong>Pratinjau invoice</strong>
+          <strong>
+            {customerOrder ? "Pratinjau order customer" : "Pratinjau invoice"}
+          </strong>
           <small>
             {overflow
               ? "Ada baris terlalu panjang. Ringkas deskripsi/serial sebelum mencetak."
@@ -226,7 +267,13 @@ function InvoicePages({
                   </div>
                 </header>
                 <div className="invoice-title">
-                  <h1>{copy ? "Copy Invoice" : "Invoice"}</h1>
+                  <h1>
+                    {customerOrder
+                      ? "Order Customer"
+                      : copy
+                        ? "Copy Invoice"
+                        : "Invoice"}
+                  </h1>
                   <div className="invoice-partner-logo">
                     {doc.partnerLogo && (
                       <img
@@ -266,23 +313,25 @@ function InvoicePages({
                   <p>Address: {doc.partyAddress || "—"}</p>
                   <p>Contact Person: {doc.partyPhone || "—"}</p>
                 </section>
-                {sheet.lines.length > 0 && (
+                {(sheet.lines.length > 0 || sheet.summary) && (
                   <table className="invoice-table">
                     <colgroup>
                       {[5.1, 17.4, 30.3, 6, 18, 23.2].map((width, index) => (
                         <col key={index} style={{ width: `${width}%` }} />
                       ))}
                     </colgroup>
-                    <thead>
-                      <tr>
-                        <th>No</th>
-                        <th>SN</th>
-                        <th>Description</th>
-                        <th>Qty</th>
-                        <th>Unit Price IDR</th>
-                        <th>Total</th>
-                      </tr>
-                    </thead>
+                    {sheet.lines.length > 0 && (
+                      <thead>
+                        <tr>
+                          <th>No</th>
+                          <th>SN</th>
+                          <th>Description</th>
+                          <th>Qty</th>
+                          <th>Unit Price IDR</th>
+                          <th>Total</th>
+                        </tr>
+                      </thead>
+                    )}
                     <tbody>
                       {sheet.lines.map((l) => (
                         <tr key={l.id}>
@@ -386,11 +435,13 @@ function InvoicePages({
                 {sheet.summary && (
                   <section className="invoice-terms">
                     <b>Terms of Payment:</b> {doc.terms || "—"}
-                    <div className="invoice-payment-status">
-                      Status pembayaran:{" "}
-                      <b>{remaining > 0 ? "Belum lunas" : "Lunas"}</b>
-                      {remaining < 0 && " · Memiliki saldo kredit"}
-                    </div>
+                    {!customerOrder && (
+                      <div className="invoice-payment-status">
+                        Status pembayaran:{" "}
+                        <b>{remaining > 0 ? "Belum lunas" : "Lunas"}</b>
+                        {remaining < 0 && " · Memiliki saldo kredit"}
+                      </div>
+                    )}
                   </section>
                 )}
                 {sheet.warranty && (

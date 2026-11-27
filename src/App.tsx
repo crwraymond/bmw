@@ -141,6 +141,7 @@ function App() {
     [fatal, setFatal] = useState(""),
     [locked, setLocked] = useState(false),
     [password, setPassword] = useState("");
+  const [reportType, setReportType] = useState("sale");
   const [page, setPage] = useState("dashboard"),
     [newNonce, setNewNonce] = useState(0),
     [newKind, setNewKind] = useState<Kind | null>(null),
@@ -663,7 +664,17 @@ function App() {
             </div>
           )}
           {page === "dashboard" && (
-            <Dashboard db={db} from={from} to={to} onNew={create} onGo={go} />
+            <Dashboard
+              db={db}
+              from={from}
+              to={to}
+              onNew={create}
+              onGo={go}
+              onReport={(report) => {
+                setReportType(report);
+                go("reports");
+              }}
+            />
           )}
           {["items", "customer"].includes(page) && (
             <Masters
@@ -698,6 +709,7 @@ function App() {
           )}
           {page === "reports" && (
             <Reports
+              initialReport={reportType}
               db={db}
               from={from}
               to={to}

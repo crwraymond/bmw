@@ -1,7 +1,15 @@
 import { SearchSelect } from "./inputs";
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
-import { compareCodes, type DB, money, qty, dateLabel, labels } from "./types";
+import {
+  compareCodes,
+  compareDocumentDates,
+  type DB,
+  money,
+  qty,
+  dateLabel,
+  labels,
+} from "./types";
 import {
   activeDocs,
   linesOf,
@@ -34,20 +42,23 @@ const options = [
   ["profit", "Modal / laba"],
 ];
 export function Reports({
+  initialReport = "sale",
   db,
   from,
   to,
   onError,
 }: {
+  initialReport?: string;
   db: DB;
   from: string;
   to: string;
   onError: (s: string) => void;
 }) {
-  const [report, setReport] = useState("sale");
+  const [report, setReport] = useState(initialReport);
   const [codeFrom, setCodeFrom] = useState("");
   const [codeTo, setCodeTo] = useState("");
   const [party, setParty] = useState("");
+  const [dateOrder, setDateOrder] = useState("asc");
   const purchasing = [
     "supplier_order",
     "purchase",
@@ -58,13 +69,20 @@ export function Reports({
   const inCode = (s: string) =>
     (!codeFrom || s.localeCompare(codeFrom, "id", { numeric: true }) >= 0) &&
     (!codeTo || s.localeCompare(codeTo, "id", { numeric: true }) <= 0);
-  const docs = activeDocs(db).filter(
-    (d) =>
-      d.date >= from && d.date <= to && (!contact || d.partyId === contact),
-  );
+  const docs = activeDocs(db)
+    .filter(
+      (d) =>
+        d.date >= from && d.date <= to && (!contact || d.partyId === contact),
+    )
+    .sort((a, b) =>
+      dateOrder === "asc"
+        ? compareDocumentDates(a, b)
+        : compareDocumentDates(b, a),
+    );
   let headers: string[] = [];
   let rows: (string | number)[][] = [];
   let summary = "";
+  let stockTotal = 0;
   if (report === "customers") {
     headers = ["Kode", "Nama", "Alamat", "Kota", "Telepon", "Fax"];
     rows = db.parties
@@ -95,6 +113,9 @@ export function Reports({
         qty(stock(db, i.id).qty),
         money(stock(db, i.id).value),
       ]);
+    stockTotal = db.items
+      .filter((i) => inCode(i.code))
+      .reduce((sum, i) => sum + stock(db, i.id).value, 0);
     summary =
       "Stok saat ini, termasuk stok awal dan seluruh mutasi. Filter periode tidak diterapkan pada stok terkini.";
   } else if (report === "sold") {
@@ -254,6 +275,13 @@ export function Reports({
       });
     summary = `${rows.length} dokumen final pada periode. Total dokumen utuh; rentang kode menyaring dokumen yang mengandung barang tersebut.`;
   }
+  const stockTotalRow = [
+    "Total nilai stok (HPP)",
+    "",
+    "",
+    "",
+    money(stockTotal),
+  ];
   const title = options.find(([k]) => k === report)![1];
   return (
     <>
@@ -287,6 +315,24 @@ export function Reports({
             />
           </Field>
         )}
+        {[
+          "sale",
+          "purchase",
+          "customer_order",
+          "supplier_order",
+          "sale_return",
+          "purchase_return",
+        ].includes(report) && (
+          <Field label="Urutan tanggal">
+            <select
+              value={dateOrder}
+              onChange={(e) => setDateOrder(e.target.value)}
+            >
+              <option value="asc">Tanggal terlama</option>
+              <option value="desc">Tanggal terbaru</option>
+            </select>
+          </Field>
+        )}
         <Field label="Dari kode">
           <input
             placeholder="Semua"
@@ -316,7 +362,13 @@ export function Reports({
           </div>
           <div className="actions no-print">
             <button
-              onClick={() => exportCSV(`laporan-${report}.csv`, headers, rows)}
+              onClick={() =>
+                exportCSV(
+                  `laporan-${report}.csv`,
+                  headers,
+                  report === "stock" ? [...rows, stockTotalRow] : rows,
+                )
+              }
             >
               <Download size={16} />
               Ekspor CSV
@@ -337,7 +389,21 @@ export function Reports({
         </div>
         {summary && <p className="report-note">{summary}</p>}
         {rows.length ? (
-          <Table headers={headers}>
+          <Table
+            headers={headers}
+            footer={
+              report === "stock" && (
+                <tr>
+                  <td colSpan={4}>
+                    <strong>Total nilai stok (HPP)</strong>
+                  </td>
+                  <td>
+                    <strong>{money(stockTotal)}</strong>
+                  </td>
+                </tr>
+              )
+            }
+          >
             {rows.map((r, i) => (
               <tr key={i}>
                 {r.map((c, n) => (

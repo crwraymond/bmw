@@ -14,6 +14,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Plus, Trash2, Eye, Pencil, Printer, Copy } from "lucide-react";
 import {
   compareCodes,
+  compareDocumentDates,
   type DB,
   type Doc,
   type Line,
@@ -67,6 +68,7 @@ export function DocumentList({
 }) {
   const [search, setSearch] = useState("");
   const [state, setState] = useState("all");
+  const [dateOrder, setDateOrder] = useState("desc");
   const [edit, setEdit] = useState<Doc | null>(
     openNew ? newDoc(db, kind) : null,
   );
@@ -79,8 +81,11 @@ export function DocumentList({
           .toLowerCase()
           .includes(search.toLowerCase()),
     )
-    .slice()
-    .reverse();
+    .sort((a, b) =>
+      dateOrder === "asc"
+        ? compareDocumentDates(a, b)
+        : compareDocumentDates(b, a),
+    );
   return (
     <>
       <Toolbar
@@ -105,6 +110,14 @@ export function DocumentList({
           <option value="final">Final</option>
           <option value="draft">Draf</option>
           <option value="cancelled">Dibatalkan</option>
+        </select>
+        <select
+          aria-label="Urutan tanggal"
+          value={dateOrder}
+          onChange={(e) => setDateOrder(e.target.value)}
+        >
+          <option value="desc">Tanggal terbaru</option>
+          <option value="asc">Tanggal terlama</option>
         </select>
         <button className="primary" onClick={() => setEdit(newDoc(db, kind))}>
           <Plus size={17} />
@@ -178,6 +191,17 @@ export function DocumentList({
                           Cetak keduanya
                         </button>
                       </>
+                    )}
+                    {d.kind === "customer_order" && d.status === "final" && (
+                      <button
+                        type="button"
+                        aria-label={`Cetak order ${d.number}`}
+                        disabled={busy}
+                        onClick={() => onPrint(d, "normal")}
+                      >
+                        <Printer size={16} />
+                        Cetak order
+                      </button>
                     )}
                     <button
                       title="Hapus dokumen"
@@ -976,6 +1000,12 @@ export function Detail({
         {doc.status === "final" && (
           <button className="danger" onClick={onCancel}>
             Batalkan dokumen
+          </button>
+        )}
+        {doc.kind === "customer_order" && doc.status === "final" && (
+          <button className="primary" onClick={() => onPrint("normal")}>
+            <Printer size={16} />
+            Cetak order
           </button>
         )}
         {doc.kind === "sale" && doc.status === "final" && (

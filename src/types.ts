@@ -199,3 +199,10 @@ export function emptyDB(): DB {
 // Natural code order keeps mixed letter/number codes consistent across views.
 export const compareCodes = (a: { code: string }, b: { code: string }) =>
   a.code.localeCompare(b.code, "id", { numeric: true, sensitivity: "base" });
+
+export const compareDocumentDates = (a: Doc, b: Doc) =>
+  a.date.localeCompare(b.date) ||
+  a.number.localeCompare(b.number, "id", {
+    numeric: true,
+    sensitivity: "base",
+  });

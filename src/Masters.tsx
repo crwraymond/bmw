@@ -220,6 +220,16 @@ export function Masters({
             }
           />
         )}
+        {items && (
+          <div className="section-heading">
+            <strong>Total nilai stok ditampilkan (HPP)</strong>
+            <strong>
+              {money(
+                list.reduce((sum, item) => sum + stock(db, item.id).value, 0),
+              )}
+            </strong>
+          </div>
+        )}
       </section>
       {deleting && (
         <DeleteConfirm

@@ -426,6 +426,7 @@ export function saveParty(db: DB, party: Party) {
       (p) =>
         p.id !== party.id &&
         p.kind === party.kind &&
+        (!p.deleted || party.deleted) &&
         p.code.toLowerCase() === party.code.trim().toLowerCase(),
     ),
     "Kode sudah digunakan.",
@@ -449,9 +450,30 @@ export function saveParty(db: DB, party: Party) {
     deleted: party.deleted ?? old?.deleted ?? false,
   };
   if (saved.deleted) saved.active = false;
+  // Archive reused codes without merging historical customer identities.
+  const parties = db.parties.map((p) => {
+    if (
+      p.id === party.id ||
+      p.kind !== party.kind ||
+      !p.deleted ||
+      p.code.toLowerCase() !== party.code.trim().toLowerCase()
+    )
+      return p;
+    let code = `${p.code}~deleted-${p.id}`;
+    while (
+      db.parties.some(
+        (other) =>
+          other.id !== p.id &&
+          other.kind === p.kind &&
+          other.code.toLowerCase() === code.toLowerCase(),
+      )
+    )
+      code += "~";
+    return { ...p, code };
+  });
   db.parties = old
-    ? db.parties.map((p) => (p.id === party.id ? saved : p))
-    : [...db.parties, saved];
+    ? parties.map((p) => (p.id === party.id ? saved : p))
+    : [...parties, saved];
   audit(db, old ? "Ubah kontak" : "Tambah kontak", party.code, party.name);
 }
 function validateHeader(db: DB, doc: Doc) {

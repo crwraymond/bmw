@@ -743,7 +743,7 @@ Default teks garansi, syarat pembayaran, dan negara berlaku juga untuk profil pe
 
 ## Klarifikasi penghapusan customer — 28 Oktober 2026
 
-Pengguna membatasi perubahan penghapusan hanya pada customer. Hapus customer cukup satu konfirmasi dan menghilangkannya dari daftar customer, laporan daftar customer, serta pilihan transaksi baru, termasuk ketika daftar nonaktif ditampilkan. Penjualan, order, retur, invoice, pembayaran, stok, dan saldo historis tetap tersimpan. Tagihan lama tetap dapat dilunasi. Referensi identitas customer disimpan internal dengan penanda hapus agar relasi transaksi tetap valid; kode historis tetap dicadangkan. Ekspor/impor semua data serta backup harus mempertahankan penanda ini. Aturan penghapusan barang, dokumen, retur, dan pembayaran tidak berubah.
+Pengguna membatasi perubahan penghapusan hanya pada customer. Hapus customer cukup satu konfirmasi dan menghilangkannya dari daftar customer, laporan daftar customer, serta pilihan transaksi baru, termasuk ketika daftar nonaktif ditampilkan. Penjualan, order, retur, invoice, pembayaran, stok, dan saldo historis tetap tersimpan. Tagihan lama tetap dapat dilunasi. Referensi identitas customer disimpan internal dengan penanda hapus agar relasi transaksi tetap valid; kode historis semula tetap dicadangkan, lalu diperbarui oleh klarifikasi 27 November 2026 di bawah. Ekspor/impor semua data serta backup harus mempertahankan penanda ini. Aturan penghapusan barang, dokumen, retur, dan pembayaran tidak berubah.
 
 
 ## Penyempurnaan cetak dan navigasi — 28 Oktober 2026
@@ -756,3 +756,33 @@ Invoice menampilkan total transaksi, DP sebagai pengurang, dan Grand Total sebag
 ## Status pembayaran terbaru pada invoice
 
 Invoice normal dan COPY harus menghitung sisa pembayaran dari pembayaran final yang dialokasikan ke invoice dan retur yang masih berlaku, bukan hanya DP pada header transaksi. Pelunasan menampilkan status Lunas dan sisa Rp0; cicilan, revisi, dan pembatalan pembayaran harus langsung tercermin saat preview dibuka kembali. DP tidak boleh dikurangi dua kali dan DP yang sudah dibatalkan tidak boleh dianggap sudah dibayar. Retur setelah lunas ditampilkan sebagai saldo kredit dengan sisa tagihan nol. Nilai transaksi dalam laporan tidak berubah karena pencetakan.
+
+
+## Penyempurnaan operasional — 27 November 2026
+
+- Kode customer yang sudah dihapus boleh dipakai lagi, tanpa membedakan kapital. Customer baru memperoleh identitas baru; customer lama tetap tersimpan internal dengan kode arsip unik agar penjualan, order, retur, pembayaran, saldo, ekspor/impor, dan backup historis tidak tercampur. Kode customer yang belum dihapus tetap harus unik.
+- Penjualan menyediakan pilihan tanggal terbaru atau terlama berdasarkan tanggal penjualan, bukan urutan input. Tanggal sama diurutkan berdasarkan nomor nota. Laporan transaksi menyediakan pilihan serupa yang berlaku pada tampilan, ekspor, dan cetakan.
+- Order customer final dapat dicetak dari daftar maupun detail dengan judul Order Customer, tanpa status pelunasan invoice.
+- Bagian For Account dan Beneficiary pada cetakan disusun vertikal: nama toko/customer, alamat, nomor kontak, lalu detail rekening masing-masing pada baris berikutnya; bukan dua kolom atau tambahan baris kosong.
+- Laporan stok menampilkan jumlah Rupiah nilai stok tersisa berdasarkan HPP di bagian bawah, termasuk CSV/cetakan; jumlah mengikuti filter kode barang. Halaman Barang & stok juga menampilkan total nilai stok barang yang sedang ditampilkan.
+
+Klarifikasi cetakan 27 November 2026: garansi dan rekening dicetak satu kolom; tanda tangan berada dalam area tersendiri di bawah rekening. Footer diturunkan mengikuti tinggi area cetak agar sisa kertas di bawah terpakai, dengan dua invoice per A4 landscape dan pemecahan halaman bila konten panjang.
+
+Perbaikan pagination cetak: isi halaman diukur dari tinggi baris sebenarnya, tanpa pembagian otomatis menjadi separuh. Baris yang muat dipertahankan di halaman berjalan; ringkasan total tetap dicetak meski seluruh barang sudah berada pada halaman sebelumnya. Border bingkai, blok informasi, dan tabel memakai ketebalan seragam 0,5 pt, tanpa border ganda di tepi tabel.
+
+Ringkasan total/DP/sisa tagihan beserta syarat dan status pembayaran mengikuti halaman barang terakhir bila masih muat; halaman berikutnya melanjutkan garansi, rekening, dan tanda tangan. Ringkasan dicetak tepat sekali per versi invoice.
+
+
+## Dashboard operasional — 27 November 2026
+
+- Pertahankan dark mode, identitas hijau Mitra Ecobike, font lokal dan ukuran teks aplikasi. Dashboard memisahkan ringkasan periode, tren usaha, prioritas tindakan, modal dalam stok, tagihan customer, produk/customer unggulan, dan transaksi terbaru.
+- Ringkasan membandingkan penjualan bersih, laba kotor, jumlah nota final, dan rata-rata nota dengan periode sebelumnya yang panjang harinya sama. Tidak tampilkan persentase bila pembanding nol atau rentang Semua Data.
+- Grafik penjualan bersih, laba kotor dan pembayaran diterima dilengkapi tabel angka. Pembayaran diakui berdasarkan tanggal pembayaran dan bisa berasal dari nota periode lain.
+- Modal stok tersisa adalah jumlah nilai stok terkini berdasarkan HPP; total modal historis tetap memakai stok awal + pembelian bersih sepanjang waktu. Pemilihan periode tidak mengubah nilai stok terkini.
+- Stok tanpa penjualan 30/60/90 hari dihitung dari penjualan terakhir, atau pembelian pertama jika belum ada penjualan. Stok awal tanpa tanggal riwayat ditandai sebagai riwayat belum cukup, bukan otomatis stok lama. Jumlah mencakup seluruh barang yang masih bersaldo, termasuk nonaktif.
+- Tagihan customer dihitung sampai tanggal akhir terpilih, maksimal hari ini, termasuk saldo awal, pembayaran dan retur yang sudah berlaku. Saldo kredit customer lain tidak mengurangi piutang customer yang masih berutang. Umur nota terbuka bukan status keterlambatan jatuh tempo. Customer historis tetap dipisahkan berdasarkan ID saat kode dipakai ulang.
+- Prioritas tindakan meliputi batas stok minimum, customer dengan nota terbuka minimal 30 hari, order customer dan order pembelian belum selesai. Stok dan order memakai keadaan terkini; tagihan memakai tanggal akhir laporan.
+- Peringkat produk dapat beralih antara laba dan penjualan bersih setelah retur; peringkat customer berdasarkan penjualan bersih per identitas customer. Tautan metrik membuka jenis laporan terkait. Daftar transaksi terbaru mengikuti tanggal penjualan dan nomor nota, bukan urutan input.
+- Data dashboard dibaca dari penyimpanan aktif tanpa menambah atau mengubah transaksi. Contoh untuk pemeriksaan tampilan hanya dibuat dalam browser uji terpisah.
+
+Klarifikasi tata letak dashboard: setiap pasangan panel menggunakan dua kolom sama lebar dengan sisi atas/bawah sejajar. Detail stok lambat terjual menjadi bagian lebar penuh agar panel modal dan tagihan tidak timpang. Tautan bagian bawah peringkat sejajar; seluruh pasangan beralih ke satu kolom pada breakpoint yang sama.

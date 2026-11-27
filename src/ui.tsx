@@ -160,9 +160,11 @@ export function Status({ value }: { value: string }) {
 export function Table({
   headers,
   children,
+  footer,
 }: {
   headers: string[];
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   return (
     <div className="table-scroll">
@@ -175,6 +177,7 @@ export function Table({
           </tr>
         </thead>
         <tbody>{children}</tbody>
+        {footer && <tfoot>{footer}</tfoot>}
       </table>
     </div>
   );
