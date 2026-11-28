@@ -86,7 +86,10 @@ function validateSettlements(db: DB) {
       requireValue(
         doc?.status === "final" &&
           doc.partyId === p.partyId &&
-          doc.kind === (p.direction === "in" ? "sale" : "purchase"),
+          (doc.kind === (p.direction === "in" ? "sale" : "purchase") ||
+            (doc.kind === "customer_order" &&
+              p.direction === "in" &&
+              p.sourceDocId === doc.id)),
         `Alokasi ${p.number} tidak sesuai dengan nota/faktur. Ubah pihak atau alokasinya terlebih dahulu.`,
       );
       requireValue(
@@ -108,7 +111,7 @@ function validateSettlements(db: DB) {
       const source = db.documents.find((d) => d.id === p.sourceDocId);
       requireValue(
         source?.status === "final" &&
-          source.kind === "sale" &&
+          ["sale", "customer_order"].includes(source.kind) &&
           allocations.length === 1 &&
           allocations[0].docId === source.id &&
           used === p.amount &&

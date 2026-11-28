@@ -177,6 +177,8 @@ Nama pabrik muncul dalam order, pelunasan, dan laporan hutang. Form master pabri
 
 ### 5.4 Order customer
 
+Keputusan 28 November 2026: order customer mendukung DP, diskon per produk, dan diskon total. Form menggunakan panel ringkasan yang sama dengan penjualan: Subtotal, DP, Diskon total, lalu Total. Draf tidak mencatat pembayaran; pengesahan order mencatat DP sekali di Pelunasan tanpa mengubah stok atau pendapatan penjualan. Saat penjualan ditautkan, diskon produk mengikuti order dan diskon total disarankan sesuai porsi kuantitas yang dipenuhi, dengan pembulatan Rupiah kumulatif. DP order otomatis mengurangi sisa penjualan terkait menurut urutan pengesahan, sampai kapasitas tagihan setelah pembayaran langsung habis. Sisa DP tetap menjadi kredit customer. Penerapan ini tidak membuat penerimaan uang baru; pembatalan/penghapusan penjualan melepaskan kredit order yang terpakai. DP order dapat diedit/dibatalkan/dihapus melalui alur pembayaran yang sama, tampil pada cetak order/invoice, serta dipertahankan pada CSV Upsert/Replace dan backup.
+
 Keberadaan fitur terlihat pada menu; foto 12 memperlihatkan pencarian **Ubah Order Penjualan** menggunakan **No. Order**. Pemetaan Order Penjualan ke Order Customer adalah interpretasi awal yang perlu diverifikasi.
 
 Usulan data: nomor order, tanggal, customer, baris barang, kuantitas, harga, serta status pemenuhan.

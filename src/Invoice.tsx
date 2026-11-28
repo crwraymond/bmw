@@ -3,7 +3,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Printer, X, RefreshCw } from "lucide-react";
 import { type DB, type Doc, type Line, money, qty } from "./types";
 import { displayNumber } from "./numberFormat";
-import { linesOf, lineDiscount, lineNet, paid, returnedValue } from "./domain";
+import {
+  linesOf,
+  lineDiscount,
+  lineNet,
+  paid,
+  returnedValue,
+  orderAdvanceApplied,
+} from "./domain";
 import { downPaymentFor } from "./revisions";
 import { printDocument } from "./storage";
 import { serialText } from "./serials";
@@ -77,7 +84,8 @@ function InvoicePages({
   const variants = mode === "both" ? [false, true] : [mode === "copy"];
   const customerOrder = doc.kind === "customer_order";
   const totalPaid = paid(db, doc.id);
-  const downPayment = downPaymentFor(db, doc)?.amount || 0;
+  const downPayment =
+    (downPaymentFor(db, doc)?.amount || 0) + orderAdvanceApplied(db, doc.id);
   const otherPayments = totalPaid - downPayment;
   const returns = returnedValue(db, doc.id);
   const remaining = doc.total - returns - totalPaid;

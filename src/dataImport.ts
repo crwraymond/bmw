@@ -156,7 +156,8 @@ function paymentSource(db: DB, p: Payment) {
   const allocations = db.allocations.filter((a) => a.paymentId === p.id);
   if (allocations.length !== 1) return "";
   const d = db.documents.find((d) => d.id === allocations[0].docId);
-  return d?.kind === "sale" &&
+  return d &&
+    ["sale", "customer_order"].includes(d.kind) &&
     d.partyId === p.partyId &&
     d.downPayment === p.amount &&
     allocations[0].amount === p.amount &&
@@ -783,7 +784,8 @@ export function prepareImport(
           source = sourceNumber
             ? work.documents.find(
                 (d) =>
-                  d.kind === "sale" && norm(d.number) === norm(sourceNumber),
+                  ["sale", "customer_order"].includes(d.kind) &&
+                  norm(d.number) === norm(sourceNumber),
               )
             : undefined;
         requireValue(
@@ -806,7 +808,10 @@ export function prepareImport(
           .map((r) => {
             const d = work.documents.find(
               (d) =>
-                d.kind === (direction === "in" ? "sale" : "purchase") &&
+                (d.kind === (direction === "in" ? "sale" : "purchase") ||
+                  (d.kind === "customer_order" &&
+                    source?.id === d.id &&
+                    direction === "in")) &&
                 norm(d.number) === norm(text(r, "Nomor tagihan")),
             );
             requireValue(
@@ -876,7 +881,9 @@ export function prepareImport(
     if (source && copy && !importedPayments.has(copy.id))
       copy.sourceDocId = source;
   }
-  for (const d of work.documents.filter((d) => d.kind === "sale")) {
+  for (const d of work.documents.filter((d) =>
+    ["sale", "customer_order"].includes(d.kind),
+  )) {
     const linked = work.payments.filter(
       (p) => p.sourceDocId === d.id && p.status === "final",
     );

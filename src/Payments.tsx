@@ -72,7 +72,10 @@ export function Payments({
     ? activeDocs(db).filter(
         (d) =>
           d.partyId === edit.partyId &&
-          d.kind === (kind === "customer" ? "sale" : "purchase") &&
+          (d.kind === (kind === "customer" ? "sale" : "purchase") ||
+            (d.kind === "customer_order" &&
+              edit.sourceDocId === d.id &&
+              kind === "customer")) &&
           (due(db, d.id) > 0 ||
             db.allocations.some(
               (a) => a.paymentId === edit.id && a.docId === d.id,

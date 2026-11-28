@@ -38,6 +38,8 @@ import {
   due,
   paid,
   orderRemaining,
+  orderDiscount,
+  orderAdvanceApplied,
   returned,
   lineGross,
   lineDiscount,
@@ -334,7 +336,13 @@ export function Editor({
   const patch = (i: number, key: keyof Line, value: string | number) => {
     if (key === "serials")
       setDoc((current) => ({ ...current, serialTracking: "v1" }));
-    setLines(lines.map((l, n) => (n === i ? { ...l, [key]: value } : l)));
+    const updated = lines.map((l, n) => (n === i ? { ...l, [key]: value } : l));
+    setLines(updated);
+    if (doc.kind === "sale" && doc.orderId && key === "qty")
+      setDoc({
+        ...doc,
+        discount: orderDiscount(db, doc.orderId, updated, doc.id),
+      });
   };
   const chooseParent = (id: string) => {
     const p = db.documents.find((d) => d.id === id);
@@ -411,22 +419,23 @@ export function Editor({
       );
       return;
     }
-    setLines((current) => {
-      const found = current.find((l) => l.itemId === candidate.id);
-      return found
-        ? current.map((l) =>
-            l.id === found.id
-              ? { ...l, qty: Math.round((l.qty + 1) * 1000) / 1000 }
-              : l,
-          )
-        : [
-            ...current,
-            {
-              ...newLine(db, doc.id, candidate.id, doc.kind),
-              qty: candidateQty,
-            },
-          ];
-    });
+    const found = lines.find((l) => l.itemId === candidate.id);
+    const updated = found
+      ? lines.map((l) =>
+          l.id === found.id
+            ? { ...l, qty: Math.round((l.qty + 1) * 1000) / 1000 }
+            : l,
+        )
+      : [
+          ...lines,
+          { ...newLine(db, doc.id, candidate.id, doc.kind), qty: candidateQty },
+        ];
+    setLines(updated);
+    if (doc.kind === "sale" && doc.orderId)
+      setDoc({
+        ...doc,
+        discount: orderDiscount(db, doc.orderId, updated, doc.id),
+      });
     setItem("");
     setItemSearch("");
     setItemMessage("");
@@ -445,6 +454,25 @@ export function Editor({
   const gross = lines.reduce((s, l) => s + lineGross(l), 0);
   const productDiscount = lines.reduce((s, l) => s + lineDiscount(l), 0);
   const subtotal = lines.reduce((s, l) => s + previewTotal(l), 0);
+  const total = Math.max(0, subtotal - doc.discount);
+  const inheritedDP = orderAdvanceApplied(
+    {
+      ...db,
+      documents: [
+        ...db.documents.filter((d) => d.id !== doc.id),
+        {
+          ...doc,
+          total,
+          status: "final",
+          seq:
+            initial.status === "final"
+              ? doc.seq
+              : Math.max(0, ...db.documents.map((d) => d.seq)) + 1,
+        },
+      ],
+    },
+    doc.id,
+  );
   const save = async (final: boolean) => {
     if (hasStockError) return;
     if (final && snErrors.size) return;
@@ -545,30 +573,38 @@ export function Editor({
                   const order = db.documents.find(
                     (d) => d.id === e.target.value,
                   );
-                  setDoc({ ...doc, orderId: e.target.value });
-                  if (order)
-                    setLines(
-                      linesOf(db, order.id)
-                        .map((l) => ({
-                          ...newLine(db, doc.id, l.itemId, doc.kind),
-                          qty: Math.max(
-                            0,
-                            l.qty -
-                              activeDocs(db)
-                                .filter(
-                                  (d) =>
-                                    d.orderId === order.id && d.id !== doc.id,
-                                )
-                                .flatMap((d) => linesOf(db, d.id))
-                                .filter((x) => x.itemId === l.itemId)
-                                .reduce((s, x) => s + x.qty, 0),
-                          ),
-                          price: l.price,
-                          discountType: l.discountType ?? "amount",
-                          discountValue: l.discountValue ?? 0,
-                        }))
-                        .filter((l) => l.qty > 0),
-                    );
+                  if (!order) {
+                    setDoc({ ...doc, orderId: "" });
+                    return;
+                  }
+                  const updated = linesOf(db, order.id)
+                    .map((l) => ({
+                      ...newLine(db, doc.id, l.itemId, doc.kind),
+                      qty: Math.max(
+                        0,
+                        l.qty -
+                          activeDocs(db)
+                            .filter(
+                              (d) => d.orderId === order.id && d.id !== doc.id,
+                            )
+                            .flatMap((d) => linesOf(db, d.id))
+                            .filter((x) => x.itemId === l.itemId)
+                            .reduce((s, x) => s + x.qty, 0),
+                      ),
+                      price: l.price,
+                      discountType: l.discountType ?? "amount",
+                      discountValue: l.discountValue ?? 0,
+                    }))
+                    .filter((l) => l.qty > 0);
+                  setLines(updated);
+                  setDoc({
+                    ...doc,
+                    orderId: order.id,
+                    discount:
+                      doc.kind === "sale"
+                        ? orderDiscount(db, order.id, updated, doc.id)
+                        : doc.discount,
+                  });
                 }}
               >
                 <option value="">Tanpa order</option>
@@ -684,11 +720,20 @@ export function Editor({
                     type="button"
                     aria-label={`Hapus baris ${l.name}`}
                     className="line-remove"
-                    onClick={() =>
-                      setLines((current) =>
-                        current.filter((line) => line.id !== l.id),
-                      )
-                    }
+                    onClick={() => {
+                      const updated = lines.filter((line) => line.id !== l.id);
+                      setLines(updated);
+                      if (doc.kind === "sale" && doc.orderId)
+                        setDoc({
+                          ...doc,
+                          discount: orderDiscount(
+                            db,
+                            doc.orderId,
+                            updated,
+                            doc.id,
+                          ),
+                        });
+                    }}
                   >
                     <Trash2 size={14} />
                     Hapus baris
@@ -817,7 +862,7 @@ export function Editor({
                 onChange={(e) => setDoc({ ...doc, notes: e.target.value })}
               />
             </Field>
-            {doc.kind === "sale" && (
+            {["sale", "customer_order"].includes(doc.kind) && (
               <Field label="Syarat pembayaran">
                 <textarea
                   value={doc.terms}
@@ -843,10 +888,16 @@ export function Editor({
                 </div>
               </>
             )}
-            {doc.kind === "sale" && (
+            {["sale", "customer_order"].includes(doc.kind) && (
               <Field
                 label="Uang muka / dibayar sekarang (Rp)"
-                hint="Dicatat otomatis sebagai pembayaran saat disahkan."
+                hint={
+                  doc.kind === "customer_order"
+                    ? "Dicatat saat order disahkan. DP otomatis mengurangi tagihan penjualan yang ditautkan ke order ini."
+                    : inheritedDP > 0
+                      ? "Isi hanya pembayaran baru. DP order diterapkan otomatis tanpa dicatat ulang."
+                      : "Dicatat otomatis sebagai pembayaran saat disahkan."
+                }
               >
                 <NumberInput
                   min="0"
@@ -860,7 +911,11 @@ export function Editor({
             {!isRet && (
               <Field
                 label="Diskon total (Rp)"
-                hint="Diskon tambahan setelah diskon per produk."
+                hint={
+                  doc.kind === "sale" && doc.orderId
+                    ? "Diskon order mengikuti porsi qty yang dipenuhi; dapat disesuaikan."
+                    : "Diskon tambahan setelah diskon per produk."
+                }
               >
                 <NumberInput
                   min="0"
@@ -872,8 +927,20 @@ export function Editor({
             )}
             <div className="grand">
               <span>Total</span>
-              <strong>{money(Math.max(0, subtotal - doc.discount))}</strong>
+              <strong>{money(total)}</strong>
             </div>
+            {inheritedDP > 0 && (
+              <>
+                <div>
+                  <span>DP dari order</span>
+                  <strong>−{money(inheritedDP)}</strong>
+                </div>
+                <div>
+                  <span>Sisa setelah DP order</span>
+                  <strong>{money(Math.max(0, total - inheritedDP))}</strong>
+                </div>
+              </>
+            )}
             {isRet && (
               <small>
                 Nilai retur mengikuti diskon produk dan alokasi diskon total
@@ -980,12 +1047,13 @@ export function Detail({
         {doc.status === "cancelled" && (
           <p>Alasan pembatalan: {doc.cancelReason}</p>
         )}
-        {["sale", "purchase"].includes(doc.kind) && doc.status === "final" && (
-          <p>
-            Pembayaran teralokasi: {money(paid(db, doc.id))} · Sisa tagihan:{" "}
-            {money(due(db, doc.id))}
-          </p>
-        )}
+        {["sale", "purchase", "customer_order"].includes(doc.kind) &&
+          doc.status === "final" && (
+            <p>
+              Pembayaran teralokasi: {money(paid(db, doc.id))} · Sisa tagihan:{" "}
+              {money(due(db, doc.id))}
+            </p>
+          )}
       </div>
       <footer className="modal-footer">
         {doc.status === "final" && (

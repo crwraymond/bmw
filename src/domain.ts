@@ -282,7 +282,7 @@ export function orderRemaining(db: DB, doc: Doc) {
     0,
   );
 }
-export function paid(db: DB, docId: string) {
+export function directPaid(db: DB, docId: string) {
   return db.allocations
     .filter(
       (a) =>
@@ -290,6 +290,79 @@ export function paid(db: DB, docId: string) {
         db.payments.some((p) => p.id === a.paymentId && p.status === "final"),
     )
     .reduce((a, b) => a + b.amount, 0);
+}
+export function orderAdvanceApplied(db: DB, docId: string) {
+  const sale = db.documents.find((d) => d.id === docId);
+  if (sale?.kind !== "sale" || sale.status !== "final" || !sale.orderId)
+    return 0;
+  const order = db.documents.find((d) => d.id === sale.orderId);
+  if (
+    order?.kind !== "customer_order" ||
+    order.status !== "final" ||
+    order.partyId !== sale.partyId
+  )
+    return 0;
+  let remaining = directPaid(db, order.id);
+  const sales = activeDocs(db)
+    .filter(
+      (d) =>
+        d.kind === "sale" &&
+        d.orderId === order.id &&
+        d.partyId === order.partyId,
+    )
+    .sort((a, b) => a.seq - b.seq || a.id.localeCompare(b.id));
+  // The order receipt is counted once; fulfilled invoices only consume its credit.
+  for (const doc of sales) {
+    const applied = Math.min(
+      remaining,
+      Math.max(0, doc.total - directPaid(db, doc.id)),
+    );
+    if (doc.id === docId) return applied;
+    remaining -= applied;
+  }
+  return 0;
+}
+export function paid(db: DB, docId: string) {
+  return directPaid(db, docId) + orderAdvanceApplied(db, docId);
+}
+export function orderDiscount(
+  db: DB,
+  orderId: string,
+  lines: Line[],
+  excludeId = "",
+) {
+  const order = db.documents.find((d) => d.id === orderId);
+  if (!order || !order.discount) return 0;
+  const originals = linesOf(db, orderId);
+  const subtotal = originals.reduce((sum, l) => sum + lineNet(l), 0);
+  const fulfilledLines = activeDocs(db)
+    .filter((d) => d.orderId === orderId && d.id !== excludeId)
+    .flatMap((d) => linesOf(db, d.id));
+  let cumulative = 0,
+    allocated = 0,
+    discount = 0;
+  for (const line of originals) {
+    cumulative += lineNet(line);
+    const target = Math.round((order.discount * cumulative) / (subtotal || 1));
+    const pool = target - allocated;
+    allocated = target;
+    const done = Math.min(
+      line.qty,
+      fulfilledLines
+        .filter((l) => l.itemId === line.itemId)
+        .reduce((sum, l) => sum + l.qty, 0),
+    );
+    const selected = lines
+      .filter((l) => l.itemId === line.itemId)
+      .reduce((sum, l) => sum + l.qty, 0);
+    discount +=
+      Math.round((pool * Math.min(line.qty, done + selected)) / line.qty) -
+      Math.round((pool * done) / line.qty);
+  }
+  return Math.min(
+    discount,
+    lines.reduce((sum, l) => sum + lineNet(l), 0),
+  );
 }
 export function returnedValue(db: DB, docId: string) {
   return activeDocs(db)
@@ -584,6 +657,7 @@ export function saveDoc(
             (doc.kind === "sale" ? "customer_order" : "supplier_order"),
         "Order tidak sesuai dengan transaksi.",
       );
+      check(doc.date >= order.date, "Tanggal transaksi mendahului order.");
       for (const l of lines) {
         const o = linesOf(db, order.id).find((x) => x.itemId === l.itemId);
         check(
@@ -665,9 +739,19 @@ export function saveDoc(
     "Uang muka melebihi total dokumen.",
   );
   check(
-    doc.kind === "sale" || !doc.downPayment,
-    "Uang muka hanya dicatat otomatis pada penjualan.",
+    ["sale", "customer_order"].includes(doc.kind) || !doc.downPayment,
+    "Uang muka hanya dicatat pada penjualan atau order customer.",
   );
+  if (final && doc.kind === "sale" && doc.orderId && doc.downPayment > 0) {
+    const preview = {
+      ...db,
+      documents: [...db.documents.filter((d) => d.id !== doc.id), doc],
+    };
+    check(
+      doc.downPayment <= doc.total - orderAdvanceApplied(preview, doc.id),
+      "Pembayaran tambahan melebihi sisa setelah DP order.",
+    );
+  }
   if (final)
     validateSerialTimeline({
       ...db,
@@ -679,7 +763,11 @@ export function saveDoc(
     ? db.documents.map((d) => (d.id === doc.id ? doc : d))
     : [...db.documents, doc];
   db.lines = [...db.lines.filter((l) => l.docId !== doc.id), ...lines];
-  if (final && doc.kind === "sale" && doc.downPayment > 0)
+  if (
+    final &&
+    ["sale", "customer_order"].includes(doc.kind) &&
+    doc.downPayment > 0
+  )
     savePayment(
       db,
       {
@@ -712,7 +800,7 @@ export function cancelDoc(db: DB, id: string, reason: string) {
     !activeDocs(db).some((x) => x.refId === id || x.orderId === id),
     "Batalkan dokumen turunan lebih dahulu.",
   );
-  check(paid(db, id) === 0, "Batalkan pembayaran terkait lebih dahulu.");
+  check(directPaid(db, id) === 0, "Batalkan pembayaran terkait lebih dahulu.");
   if (!isOrder(d.kind)) {
     const itemIds = linesOf(db, id).map((l) => l.itemId);
     check(
@@ -770,7 +858,10 @@ export function savePayment(
     check(
       doc?.status === "final" &&
         doc.partyId === p.partyId &&
-        doc.kind === (party.kind === "customer" ? "sale" : "purchase"),
+        (doc.kind === (party.kind === "customer" ? "sale" : "purchase") ||
+          (doc.kind === "customer_order" &&
+            p.sourceDocId === doc.id &&
+            party.kind === "customer")),
       "Alokasi tagihan tidak valid.",
     );
     check(p.date >= doc.date, "Tanggal pembayaran mendahului tagihan.");
