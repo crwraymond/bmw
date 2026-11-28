@@ -786,3 +786,5 @@ Ringkasan total/DP/sisa tagihan beserta syarat dan status pembayaran mengikuti h
 - Data dashboard dibaca dari penyimpanan aktif tanpa menambah atau mengubah transaksi. Contoh untuk pemeriksaan tampilan hanya dibuat dalam browser uji terpisah.
 
 Klarifikasi tata letak dashboard: setiap pasangan panel menggunakan dua kolom sama lebar dengan sisi atas/bawah sejajar. Detail stok lambat terjual menjadi bagian lebar penuh agar panel modal dan tagihan tidak timpang. Tautan bagian bawah peringkat sejajar; seluruh pasangan beralih ke satu kolom pada breakpoint yang sama.
+
+Sebelum memecah invoice ke halaman lanjutan, ruang kosong tanda tangan 22 mm boleh dipendekkan hanya sebesar kelebihan tinggi yang diperlukan, dengan minimum 8 mm. Ukuran huruf, isi barang, ringkasan pembayaran, garansi, dan rekening tetap dipertahankan. Halaman lanjutan kembali memakai ruang tanda tangan normal bila isinya muat.

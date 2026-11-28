@@ -17,6 +17,7 @@ function InvoiceMoney({ value }: { value: number }) {
 }
 const halfPageHeight = (188 * 96) / 25.4 + 0.25;
 type Sheet = {
+  signatureHeight?: number;
   lines: Line[];
   warranty: string;
   summary: boolean;
@@ -91,10 +92,24 @@ function InvoicePages({
       return;
     }
     const page = sheets[index];
+    const element = refs.current[index]!;
+    const signature = element.querySelector<HTMLElement>(".invoice-signature");
+    if (page.final && signature && page.signatureHeight === undefined) {
+      const height = signature.getBoundingClientRect().height;
+      const excess = element.getBoundingClientRect().height - halfPageHeight;
+      const signatureHeight = Math.max((8 * 96) / 25.4, height - excess - 1);
+      if (signatureHeight < height) {
+        setSheets(
+          sheets.map((sheet, i) =>
+            i === index ? { ...sheet, signatureHeight } : sheet,
+          ),
+        );
+        return;
+      }
+    }
     let split: Sheet[] | null = null;
     if (page.lines.length) {
       // Measure the continuation layout to fill the page without splitting rows.
-      const element = refs.current[index]!;
       const probe = element.cloneNode(true) as HTMLElement;
       Object.assign(probe.style, {
         position: "absolute",
@@ -148,6 +163,7 @@ function InvoicePages({
             ...page,
             lines: page.lines.slice(count),
             summary: page.summary && !keepSummary,
+            signatureHeight: undefined,
           },
         ];
       }
@@ -162,6 +178,7 @@ function InvoicePages({
           warranty: page.warranty.slice(half).trim(),
           summary: false,
           final: page.final,
+          signatureHeight: undefined,
         },
       ];
     }
@@ -495,7 +512,10 @@ function InvoicePages({
                             </p>
                           ))}
                       </section>
-                      <section className="invoice-signature">
+                      <section
+                        className="invoice-signature"
+                        style={{ minHeight: sheet.signatureHeight }}
+                      >
                         <p>Signature: {doc.signature || doc.issuerName}</p>
                       </section>
                     </>
