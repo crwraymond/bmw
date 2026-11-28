@@ -236,9 +236,17 @@ test("invoice setengah A4 landscape memuat lima barang, normal dan COPY", async 
         logo: box(".invoice-brand img").width / frame.width,
         tableTop: (box(".invoice-table").top - frame.top) / frame.width,
         warrantyGap: box(".invoice-bank").top - box(".warranty-text").bottom,
-        signatureTop:
-          (box(".invoice-signature").top - box(".invoice-bank").top) /
-          frame.width,
+        signatureGap:
+          box(".invoice-signature").top - box(".invoice-bank").bottom,
+        signatureBottom: frame.bottom - box(".invoice-signature").bottom,
+        bankWidth: box(".invoice-bank").width / frame.width,
+        accountStacked: [...el.querySelector(".invoice-account")!.children]
+          .map((child) => child.getBoundingClientRect())
+          .every((row, i, rows) => i === 0 || row.top >= rows[i - 1].bottom),
+        frameBorder: parseFloat(getComputedStyle(el).borderTopWidth),
+        tableBorder: parseFloat(
+          getComputedStyle(el.querySelector("th")!).borderTopWidth,
+        ),
         width: frame.width,
         height: frame.height,
       };
@@ -246,8 +254,11 @@ test("invoice setengah A4 landscape memuat lima barang, normal dan COPY", async 
     expect(dimensions.logo).toBeCloseTo(35 / 136, 2);
     expect(dimensions.tableTop).toBeGreaterThan(0);
     expect(dimensions.warrantyGap).toBeGreaterThanOrEqual(0);
-    expect(Math.abs(dimensions.signatureTop)).toBeLessThan(0.025);
-    expect(dimensions.warrantyGap).toBeLessThan(16);
+    expect(dimensions.signatureGap).toBeGreaterThanOrEqual(0);
+    expect(dimensions.signatureBottom).toBeLessThan(2);
+    expect(dimensions.bankWidth).toBeGreaterThan(0.98);
+    expect(dimensions.accountStacked).toBe(true);
+    expect(dimensions.tableBorder).toBeCloseTo(dimensions.frameBorder, 1);
     expect(dimensions.height).toBeLessThanOrEqual(711);
   }
   const stamp = await copy.locator(".copy-stamp").boundingBox(),
@@ -349,7 +360,9 @@ test("diskon tiap produk tersimpan di draf, invoice, dashboard dan retur", async
     .locator("nav")
     .getByRole("button", { name: "Dashboard", exact: true })
     .click();
-  await expect(page.locator(".stats-grid")).toContainText("3.000.000");
+  await expect(
+    page.getByRole("button", { name: /^Total keuntungan/ }),
+  ).toContainText("3.000.000");
   await page
     .locator("nav")
     .getByRole("button", { name: "Retur penjualan", exact: true })

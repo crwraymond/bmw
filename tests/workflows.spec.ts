@@ -153,9 +153,12 @@ test("alur operasional, invoice, backup, dan buka ulang", async ({
   await f.getByRole("button", { name: "Simpan pembayaran" }).click();
   await expect(f).not.toBeVisible();
   await nav(page, "Dashboard");
-  const stats = page.locator(".stats-grid");
-  await expect(stats).toContainText("400");
-  await expect(stats).toContainText("187");
+  await expect(
+    page.getByRole("button", { name: /^Total penjualan/ }),
+  ).toContainText("400");
+  await expect(
+    page.getByRole("button", { name: /^Total keuntungan/ }),
+  ).toContainText("187");
   await page.screenshot({
     path: info.outputPath("dashboard-transaksi.png"),
     fullPage: true,
@@ -190,7 +193,9 @@ test("alur operasional, invoice, backup, dan buka ulang", async ({
   await expect(
     page.getByRole("heading", { name: "Dashboard", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".stats-grid")).toContainText("187");
+  await expect(
+    page.getByRole("button", { name: /^Total keuntungan/ }),
+  ).toContainText("187");
   await nav(page, "Pengaturan");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Backup ke CSV" }).click();
