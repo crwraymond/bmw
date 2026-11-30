@@ -86,7 +86,6 @@ function InvoicePages({
   const totalPaid = paid(db, doc.id);
   const downPayment =
     (downPaymentFor(db, doc)?.amount || 0) + orderAdvanceApplied(db, doc.id);
-  const otherPayments = totalPaid - downPayment;
   const returns = returnedValue(db, doc.id);
   const remaining = doc.total - returns - totalPaid;
   const hasDeductions = totalPaid > 0 || returns > 0;
@@ -413,14 +412,6 @@ function InvoicePages({
                             <td colSpan={5}>Down Payment (DP)</td>
                             <td>
                               <InvoiceMoney value={-downPayment} />
-                            </td>
-                          </tr>
-                        )}
-                        {otherPayments > 0 && (
-                          <tr>
-                            <td colSpan={5}>Pembayaran lainnya</td>
-                            <td>
-                              <InvoiceMoney value={-otherPayments} />
                             </td>
                           </tr>
                         )}

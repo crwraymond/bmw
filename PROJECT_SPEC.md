@@ -344,6 +344,7 @@ Usulan tambahan: **Simpan PDF** untuk arsip atau pengiriman manual. Mekanisme ce
 #### Persyaratan tata letak
 
 - Keputusan pengguna 16 November 2026: invoice normal/lunas di kiri dan COPY di kanan pada satu lembar A4 landscape. Invoice panjang dilanjutkan ke bagian/lembar berikutnya tanpa memotong data, dengan penanda COPY pada setiap bagian COPY.
+- Keputusan pengguna 30 November 2026: cetak dua kolom direntangkan ke sisi kiri/kanan area cetak A4 landscape. Margin horizontal 5 mm, jarak kosong tengah 15 mm, dan lebar setiap invoice tetap 136 mm; margin vertikal serta ukuran font tetap. Pratinjau dan cetak normal/COPY/order memakai susunan yang sama.
 - Hasil cetak hanya berisi invoice, tanpa sidebar, tombol, menu aplikasi, atau status penyimpanan.
 - Gunakan latar putih, teks hitam, garis tabel tipis, dan warna pada logo/cap sesuai kebutuhan.
 - Jumlah, harga satuan, subtotal, dan grand total tertata serta terbaca; format contoh memakai Rupiah dengan titik pemisah ribuan.
@@ -756,6 +757,8 @@ Invoice menampilkan total transaksi, DP sebagai pengurang, dan Grand Total sebag
 
 
 ## Status pembayaran terbaru pada invoice
+
+Keputusan pengguna 30 November 2026: baris “Pembayaran lainnya” dihilangkan dari invoice normal dan COPY. Pembayaran final di luar DP tetap mengurangi Grand Total (sisa pembayaran), termasuk setelah cicilan, edit, pembatalan, atau pelunasan. Baris DP tetap ditampilkan; data transaksi, pembayaran, dan laporan tetap sama.
 
 Invoice normal dan COPY harus menghitung sisa pembayaran dari pembayaran final yang dialokasikan ke invoice dan retur yang masih berlaku, bukan hanya DP pada header transaksi. Pelunasan menampilkan status Lunas dan sisa Rp0; cicilan, revisi, dan pembatalan pembayaran harus langsung tercermin saat preview dibuka kembali. DP tidak boleh dikurangi dua kali dan DP yang sudah dibatalkan tidak boleh dianggap sudah dibayar. Retur setelah lunas ditampilkan sebagai saldo kredit dengan sisa tagihan nol. Nilai transaksi dalam laporan tidak berubah karena pencetakan.
 

@@ -108,11 +108,11 @@ test("cicilan, revisi, dan pembatalan pembayaran langsung tercermin pada invoice
   page,
 }) => {
   await seed(page, 200);
-  for (const [phase, remaining, payment] of [
-    ["partial", 500, 300],
-    ["edited", 400, 400],
-    ["cancelled", 800, 0],
-    ["dp-cancelled", 1000, 0],
+  for (const [phase, remaining] of [
+    ["partial", 500],
+    ["edited", 400],
+    ["cancelled", 800],
+    ["dp-cancelled", 1000],
   ] as const) {
     await page.evaluate(async (stage) => {
       const t = await import("/src/types.ts"),
@@ -167,11 +167,7 @@ test("cicilan, revisi, dan pembatalan pembayaran langsung tercermin pada invoice
       const installments = footer
         .getByRole("row")
         .filter({ hasText: "Pembayaran lainnya" });
-      if (payment)
-        await expect(installments.locator("td").last()).toHaveText(
-          `Rp-${payment}`,
-        );
-      else await expect(installments).toHaveCount(0);
+      await expect(installments).toHaveCount(0);
       await expect(
         footer.getByRole("row").filter({ hasText: "Down Payment (DP)" }),
       ).toHaveCount(phase === "dp-cancelled" ? 0 : 1);

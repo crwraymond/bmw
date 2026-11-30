@@ -1873,7 +1873,7 @@ td input {
 }
 @page invoice-landscape {
   size: A4 landscape;
-  margin: 10mm;
+  margin: 10mm 5mm;
 }
 @media print {
   html,
@@ -2127,8 +2127,9 @@ select {
 .invoice-paper {
   display: grid;
   grid-template-columns: repeat(2, 136mm);
-  gap: 5mm;
-  width: 277mm;
+  justify-content: space-between;
+  gap: 15mm;
+  width: 287mm;
   flex-shrink: 0;
 }
 .invoice {
