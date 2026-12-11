@@ -76,3 +76,9 @@ TOKO_STORAGE_SIM=1 PLAYWRIGHT_PORT=1425 npx playwright test tests/storage-mode.s
 ```
 
 Tes UI mencegat semua request ke host Supabase menuju simulator localhost. Tanpa TOKO_STORAGE_SIM=1, tes simulasi dilewati. Data operasional asli tidak dipakai.
+
+## Ping terjadwal
+
+Jalankan [003_keepalive.sql](migrations/003_keepalive.sql) sekali di SQL Editor proyek BMW. Workflow **Supabase Ping** di branch default memanggil `toko_ping` setiap hari pada 07:19, 15:19, dan 23:19 WIB. Pilih **Run workflow** untuk menguji kapan saja.
+
+Endpoint menjalankan kueri Postgres dan hanya mengembalikan `true`. Workflow memakai publishable key yang sama dengan aplikasi. Jika proyek sudah paused, pilih **Resume project** di Supabase sebelum menjalankan migrasi atau ping. Supabase Free tetap dapat pause ketika aktivitas dinilai rendah. GitHub juga dapat menonaktifkan jadwal di repo publik setelah 60 hari tanpa aktivitas repo.

@@ -1,0 +1,25 @@
+name: Supabase Ping
+on:
+  schedule:
+    - cron: "19 0,8,16 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SUPABASE_URL: https://pldeedsmovompchrmtsu.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_N5goDT2Z8WSP41gdpARo0A_1XtWtep7
+    steps:
+      - name: Ping Supabase database
+        run: |
+          result=$(curl --fail --silent --show-error --retry 2 \
+            --connect-timeout 10 --max-time 20 \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            "${SUPABASE_URL}/rest/v1/rpc/toko_ping")
+          if [ "$result" != "true" ]; then
+            echo "Supabase ping returned an unexpected response."
+            exit 1
+          fi
+          echo "Supabase database responded."
